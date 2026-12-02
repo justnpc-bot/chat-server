@@ -1,0 +1,18 @@
+[project]
+name = "chat-server"
+version = "0.1.0"
+description = "simple chat server"
+readme = "README.md"
+authors = [
+    { name = "Ilyas Ramadhan", email = "ilyasramadhan812@gmail.com" }
+]
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+chat-server = "chat_server:main"
+chat-client = "chat_client:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
