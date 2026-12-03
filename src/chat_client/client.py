@@ -4,24 +4,35 @@ import threading
 HOST = "127.0.0.1"
 PORT = 8080
 
+connected = threading.Event()
+connected.clear()
+
 def receive(client: socket.socket, nickname: str) -> None:
     while True:
         try:
             message = client.recv(1024).decode("utf-8")
             if message == "NICK":
                 client.send(nickname.encode("utf-8"))
+                connected.set()
             else:
                 print(message)
 
-        except OSError:
-            print("An error occured! Disconnect from server")
+        except ConnectionResetError:
+            print("Disconnect from server")
             client.close()
             break
 
 def write(client: socket.socket, nickname: str) -> None:
+    connected.wait()
     while True:
-        message = f"{nickname}: {input("")}"
-        client.send(message.encode("utf-8"))
+        text = input("")
+        if text.lower() == "quit":
+            client.close()
+            break
+
+        if text.strip():
+            message = f"{nickname}: {text}"
+            client.send(message.encode("utf-8"))
 
 def connect(host: str = HOST, port: int = PORT) -> None:
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -29,11 +40,12 @@ def connect(host: str = HOST, port: int = PORT) -> None:
 
     nickname = input("Choose your nickname: ")
 
-    receive_thread = threading.Thread(target=receive, args=(client, nickname))
-    receive_thread.run()
-
-    write_thread = threading.Thread(target=write, args=(client, nickname))
-    write_thread.run()
+    threading.Thread(
+        target=receive,
+        args=(client, nickname),
+        daemon=True
+    ).start()
+    write(client, nickname)
 
 if __name__ == "__main__":
     connect()

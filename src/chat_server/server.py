@@ -7,49 +7,57 @@ PORT = 8080
 clients: list[socket.socket] = []
 nicknames: list[str] = []
 
-def broadcast(data: bytes) -> None:
+def broadcast(message: bytes, sender: socket.socket | None =None) -> None:
     for client in clients:
-        client.send(data)
+        if client != sender:
+            client.send(message)
 
 def handle_client(client: socket.socket) -> None:
-    try:
-        message = client.recv(1024)
-        broadcast(message)
-    
-    except Exception as e:
-        print(e)
+    while True:
+        try:
+            message = client.recv(1024)
+            if not message:
+                break
+            broadcast(message, sender=client)
+        
+        except Exception as e:
+            print(e)
+            break
 
-        index = clients.index(client)
-        clients.remove(client)
-        client.close()
+    index = clients.index(client)
+    clients.remove(client)
+    client.close()
 
-        nickname = nicknames[index]
-        broadcast(f"{nickname} left the chat!".encode("utf-8"))
-        nicknames.remove(nickname)
+    nickname = nicknames[index]
+    broadcast(f"{nickname} left the chat!".encode("utf-8"))
+    nicknames.remove(nickname)
 
 def receive(server: socket.socket) -> None:
     try:
         while True:
             try:
                 client, address = server.accept()
+
+                print(f"Connected with {address}")
+
+                client.send("NICK".encode("utf-8"))
+                nickname = client.recv(1024).decode("utf-8")
+
+                print(f"they called themself {nickname}")
+                broadcast(f"{nickname} join the chat!".encode("utf-8"))
+                client.send("Connected to the server!".encode("utf-8"))
+
+                nicknames.append(nickname)
+                clients.append(client)
+
+                thread = threading.Thread(target=handle_client, args=(client,))
+                thread.start()
+
             except TimeoutError:
                 continue
 
-            print(f"Connected with {address}")
-
-            client.send("NICK".encode("utf-8"))
-            nickname = client.recv(1024).decode("utf-8")
-            nicknames.append(nickname)
-            clients.append(client)
-
-            print(f"they called themself {nickname}")
-            broadcast(f"{nickname} join the chat!".encode("utf-8"))
-            client.send("Connected to the server!".encode("utf-8"))
-
-            thread = threading.Thread(target=handle_client, args=(client,))
-            thread.start()
-
-    except KeyboardInterrupt:
+    except KeyboardInterrupt or ConnectionResetError as e:
+        print(e)
         server.close()
 
 def run(host: str = HOST, port: int = PORT) -> None:
